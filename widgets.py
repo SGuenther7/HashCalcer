@@ -1,9 +1,9 @@
 
-# from hashlib import sha256
-import hashlib
+from hashlib import sha256
 import math
 
 from PyQt6.QtWidgets import QMainWindow, QPushButton, QVBoxLayout, QWidget, QLabel, QHBoxLayout
+from PyQt6.QtCore import Qt
 
 from os.path import getsize, exists, isdir, isfile
 from os import walk
@@ -24,17 +24,12 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, event):
         files = [u.toLocalFile() for u in event.mimeData().urls()]
-        # print(files)
-        # for f in files:
-        #     if exists(f):
-        #         self.centralWidget().addFile(f)
         
         self.centralWidget().addFile([f for f in files if exists(f)])
 
 
-
-
 class MainWidget(QWidget):
+
     def __init__(self):
         super().__init__()
 
@@ -47,21 +42,28 @@ class MainWidget(QWidget):
         self.files_list.setLayout(self.files_layout)
         self.layout.addWidget(self.files_list)
 
+        self.files_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.info_label = QLabel()
+        self.info_label.hide()
+        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.layout.addWidget(self.info_label)
+
         self.bottom_layout = QHBoxLayout()
         self.bottom_widget = QWidget()
         self.bottom_widget.setLayout(self.bottom_layout)
         self.layout.addWidget(self.bottom_widget)
 
         self.resultLabel = QLabel("Add Files")
+        self.resultLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.bottom_layout.addWidget(self.resultLabel)
 
         clearButton = QPushButton("Clear")
         clearButton.clicked.connect(self.buttonClear)
         self.bottom_layout.addWidget(clearButton)
-
+        self.validateResult()
 
     def addFile(self, file: str):
-        # print(f"added: {file}")
 
         if len(self.files) > 1:
             self.buttonClear()
@@ -71,21 +73,31 @@ class MainWidget(QWidget):
         self.validateResult()
 
     def validateResult(self):
+        
         if len(self.files) > 1:
 
             if all(x == self.files[0] for x in self.files):
-                self.resultLabel.text = "Identical" 
+                self.resultLabel.setText("Identical") 
                 self.resultLabel.setStyleSheet("background-color: limegreen") 
             else:
-                self.resultLabel.text = "Different" 
+                self.resultLabel.setText("Different") 
                 self.resultLabel.setStyleSheet("background-color: red") 
         else:
-            self.resultLabel.text = "Add Files" 
+            self.resultLabel.setText("Add Files") 
             self.resultLabel.setStyleSheet("background-color: none") 
 
+        match len(self.files):
+            case 0:
+                self.info_label.setText("Drop File(s) here")
+                self.info_label.show()
+            case 1:
+                self.info_label.setText("Drop the File(s) to compare with the previous ones")
+                self.info_label.show()
+            case 2:
+                self.info_label.hide()
+                
 
     def buttonClear(self):
-        # print("cleared")
         for file in self.files:
             self.files_layout.removeWidget(file)
             
@@ -98,6 +110,7 @@ class HashedFile(QWidget):
         super().__init__()
 
         layout = QVBoxLayout()
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.setLayout(layout)
 
         self.files = self.getFiles(file_paths)
@@ -113,10 +126,10 @@ class HashedFile(QWidget):
             self.file_size = getsize(self.file_path)
 
         else:
-
+           
            self.file_name = f"{len(self.files)} Files"
-           self.file_directory = ""
-           self.file_type = "multiple Files"
+           self.file_directory = "/".join(self.files[0].split("/")[:-1])
+           self.file_type = "multiple Files or Directory"
 
 
         self.file_hash, self.file_size = self.calcHashes(self.files)          
@@ -129,7 +142,7 @@ class HashedFile(QWidget):
 
     def calcHashes(self, files: list[str]) -> tuple[str, int]:
         size = 0
-        hash = hashlib.sha256()
+        hash = sha256()
 
         for file in files:
             size += getsize(file)
@@ -170,3 +183,4 @@ class HashedFile(QWidget):
 if __name__ == "__main__":
     from main import main
     main()
+    
