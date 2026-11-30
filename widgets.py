@@ -2,7 +2,7 @@
 from hashlib import sha256
 import math
 
-from PyQt6.QtWidgets import QMainWindow, QPushButton, QVBoxLayout, QWidget, QLabel, QHBoxLayout
+from PyQt6.QtWidgets import QMainWindow, QPushButton, QVBoxLayout, QWidget, QLabel, QHBoxLayout, QSizePolicy
 from PyQt6.QtCore import Qt
 
 from os.path import getsize, exists, isdir, isfile
@@ -42,11 +42,8 @@ class MainWidget(QWidget):
         self.files_list.setLayout(self.files_layout)
         self.layout.addWidget(self.files_list)
 
-        self.files_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
         self.info_label = QLabel()
         self.info_label.hide()
-        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.layout.addWidget(self.info_label)
 
         self.bottom_layout = QHBoxLayout()
@@ -60,7 +57,9 @@ class MainWidget(QWidget):
 
         clearButton = QPushButton("Clear")
         clearButton.clicked.connect(self.buttonClear)
+        clearButton.setSizePolicy(clearButton.sizePolicy().horizontalPolicy(), QSizePolicy.Policy.Preferred)
         self.bottom_layout.addWidget(clearButton)
+
         self.validateResult()
 
     def addFile(self, file: str):
@@ -68,8 +67,11 @@ class MainWidget(QWidget):
         if len(self.files) > 1:
             self.buttonClear()
 
-        self.files.append(HashedFile(file))
-        self.files_layout.addWidget(self.files[-1])
+        newHash = HashedFile(file)
+        if newHash.file_count > 0:
+            self.files.append(newHash)
+            self.files_layout.addWidget(self.files[-1])
+
         self.validateResult()
 
     def validateResult(self):
@@ -89,9 +91,11 @@ class MainWidget(QWidget):
         match len(self.files):
             case 0:
                 self.info_label.setText("Drop File(s) here")
+                self.info_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
                 self.info_label.show()
             case 1:
                 self.info_label.setText("Drop the File(s) to compare with the previous ones")
+                self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.info_label.show()
             case 2:
                 self.info_label.hide()
@@ -114,6 +118,10 @@ class HashedFile(QWidget):
         self.setLayout(layout)
 
         self.files = self.getFiles(file_paths)
+        self.file_count = len(self.files)
+
+        if self.file_count == 0:
+            return
 
         if len(file_paths) == 1 and isfile(file_paths[0]):
 
@@ -128,7 +136,7 @@ class HashedFile(QWidget):
         else:
            
            self.file_name = f"{len(self.files)} Files"
-           self.file_directory = "/".join(self.files[0].split("/")[:-1])
+           self.file_directory = "/".join(file_paths[0].split("/")[:-1])
            self.file_type = "multiple Files or Directory"
 
 
@@ -148,7 +156,7 @@ class HashedFile(QWidget):
             size += getsize(file)
             with open(file.replace("\\", "/"), "rb") as f:
                 hash.update(f.read())
-
+                
         return hash.hexdigest(), size
 
     def getFiles(self, files: list[str]) -> list[str]:
